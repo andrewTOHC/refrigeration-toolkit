@@ -1,4 +1,4 @@
-const CACHE = 'rt-v1-3';
+const CACHE = 'rt-v1-4';
 const FILES = ['./', 'index.html', 'data.js', 'core.js', 'log.js', 'jobs.js', 'size.js', 'recover.js', 'fault.js', 'gas.js', 'units.js', 'sh.js', 'sums.js', 'elec.js', 'photos.js', 'main.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {

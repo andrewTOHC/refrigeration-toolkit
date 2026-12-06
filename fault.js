@@ -88,7 +88,7 @@ RT.classify = function (m) {
   if (isFinite(o.sc)) o.scB = RT.bandSC(o.sc);
   if (isFinite(o.te) && isFinite(m.ta)) {
     o.etd = m.ta - o.te;
-    const lim = m.etype === 'chiller' ? [5, 12] : m.etype === 'low' ? [4, 10] : [6, 14];
+    const lim = m.etype === 'ac' ? [14, 22] : m.etype === 'chiller' ? [5, 12] : m.etype === 'low' ? [4, 10] : [6, 14];
     o.spB = o.etd > lim[1] ? 'L' : o.etd < lim[0] ? 'H' : 'N';
   }
   if (isFinite(o.tc) && isFinite(m.tcn)) {
@@ -113,6 +113,12 @@ function view() {
   function draw() {
     const known = ['sp', 'dp', 'sh', 'sc'].filter(function (k) { return st[k]; }).length + Object.keys(st.obs).filter(function (k) { return st.obs[k]; }).length;
     if (known < 2) { out.replaceChildren(h('div', { class: 'card muted' }, 'Pick at least two readings or tick two observations to get a ranking.')); return; }
+    const bands = ['sp', 'dp', 'sh', 'sc'].filter(function (k) { return st[k]; });
+    const anyObs = Object.keys(st.obs).some(function (k) { return st.obs[k]; });
+    if (!anyObs && bands.length >= 3 && bands.every(function (k) { return st[k] === 'N'; })) {
+      out.replaceChildren(h('div', { class: 'card' }, h('b', null, 'Readings look normal'), h('p', { class: 'small', style: 'margin:6px 0 0' }, 'Every reading is in its normal band. If the complaint continues, look at airflow, controls, defrost and load before touching the refrigerant side.')));
+      return;
+    }
     const ranked = FAULTS.map(function (f) { return { f: f, s: score(f, st) }; }).filter(function (x) { return x.s > 0; }).sort(function (a, b) { return b.s - a.s; }).slice(0, 4);
     if (!ranked.length) { out.replaceChildren(h('div', { class: 'notice' }, 'Nothing matches well. Recheck the readings, or the fault may be a combination. Measure superheat and subcooling again with the system steady.')); return; }
     const top = ranked[0].s;
@@ -130,7 +136,7 @@ function view() {
     return h('div', { style: 'margin-bottom:12px' }, h('div', { class: 'muted', style: 'margin-bottom:4px' }, label),
       RT.seg([{ v: '', l: 'Unknown' }, { v: 'L', l: 'Low' }, { v: 'N', l: 'Normal' }, { v: 'H', l: 'High' }], st[key], function (v) { st[key] = v; draw(); }));
   }
-  const mm = st.m = Object.assign({ ref: 'R410A', unit: 'barg', ps: '', ts: '', pd: '', tl: '', ta: '', tcn: '', td: '', amps: '', rla: '', etype: 'dx', ctype: 'air' }, st.m || {});
+  const mm = st.m = Object.assign({ ref: 'R410A', unit: 'barg', ps: '', ts: '', pd: '', tl: '', ta: '', tcn: '', td: '', amps: '', rla: '', etype: 'ac', ctype: 'air' }, st.m || {});
   const mout = h('div');
   function drawM() {
     const c = RT.classify({ ref: mm.ref, unit: mm.unit, ps: RT.num(mm.ps), ts: RT.num(mm.ts), pd: RT.num(mm.pd), tl: RT.num(mm.tl), ta: RT.num(mm.ta), tcn: RT.num(mm.tcn), td: RT.num(mm.td), amps: RT.num(mm.amps), rla: RT.num(mm.rla), etype: mm.etype, ctype: mm.ctype });
@@ -158,7 +164,7 @@ function view() {
     h('div', { class: 'row' }, RT.field('Refrigerant', RT.select(RT.refOptions(RT.ORDER), mm.ref, function (e) { mm.ref = e.target.value; drawM(); })), RT.field('Gauge units', RT.select(RT.P_UNITS, mm.unit, function (e) { mm.unit = e.target.value; drawM(); }))),
     h('div', { class: 'row' }, mi('ps', 'Suction pressure'), mi('ts', 'Suction line temp')),
     h('div', { class: 'row' }, mi('pd', 'Discharge pressure'), mi('tl', 'Liquid line temp')),
-    h('div', { class: 'row' }, RT.field('Evaporator', RT.select([{ v: 'dx', l: 'DX air cooler' }, { v: 'low', l: 'Low temp air' }, { v: 'chiller', l: 'Chiller' }], mm.etype, function (e) { mm.etype = e.target.value; drawM(); })), mi('ta', 'Air or water on evap')),
+    h('div', { class: 'row' }, RT.field('Evaporator', RT.select([{ v: 'ac', l: 'Air conditioning' }, { v: 'dx', l: 'Cold room, medium temp' }, { v: 'low', l: 'Cold room, low temp' }, { v: 'chiller', l: 'Chiller' }], mm.etype, function (e) { mm.etype = e.target.value; drawM(); })), mi('ta', 'Air or water on evap')),
     h('div', { class: 'row' }, RT.field('Condenser', RT.select([{ v: 'air', l: 'Air cooled' }, { v: 'water', l: 'Water cooled' }], mm.ctype, function (e) { mm.ctype = e.target.value; drawM(); })), mi('tcn', 'Air or water on cond')),
     h('div', { class: 'row' }, mi('td', 'Discharge line temp'), mi('amps', 'Amps')), mi('rla', 'Rated current RLA (A)'), mout);
   drawM();
